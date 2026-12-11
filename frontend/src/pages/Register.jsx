@@ -1,7 +1,14 @@
 
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { GraduationCap, Eye, EyeOff } from "lucide-react";
+import {
+    GraduationCap,
+    Eye,
+    EyeOff,
+    Headset,
+    Code
+} from "lucide-react";
+
 import API from "../services/api";
 
 const Register = () => {
@@ -12,11 +19,18 @@ const Register = () => {
         password: ""
     });
 
+    const [role, setRole] = useState("student");
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
     const navigate = useNavigate();
+
+    const roles = [
+        { value: "student", label: "Student", icon: GraduationCap },
+        { value: "support", label: "Support", icon: Headset },
+        { value: "developer", label: "Developer", icon: Code }
+    ];
 
     const handleChange = (e) => {
         setFormData({
@@ -31,14 +45,23 @@ const Register = () => {
         setLoading(true);
 
         try {
-            const response = await API.post("/auth/register", formData);
+            const response = await API.post("/auth/register", {
+                ...formData,
+                role
+            });
 
             const { token, user } = response.data;
 
             localStorage.setItem("token", token);
             localStorage.setItem("user", JSON.stringify(user));
 
-            navigate("/student/dashboard");
+            if (user.role === "student") {
+                navigate("/student/dashboard");
+            } else if (user.role === "support") {
+                navigate("/support/dashboard");
+            } else if (user.role === "developer") {
+                navigate("/developer/dashboard");
+            }
 
         } catch (error) {
             setError(
@@ -52,6 +75,7 @@ const Register = () => {
 
     return (
         <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+
             <div className="bg-white w-full max-w-md p-8 rounded-2xl shadow-lg">
 
                 <div className="flex flex-col items-center mb-7">
@@ -66,6 +90,36 @@ const Register = () => {
                     <p className="text-gray-500 text-sm mt-2">
                         Register for College Support Portal
                     </p>
+                </div>
+
+                {/* Role Selection */}
+                <div className="mb-5">
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">
+                        Register As
+                    </label>
+
+                    <div className="grid grid-cols-3 gap-2">
+                        {roles.map((item) => {
+                            const Icon = item.icon;
+
+                            return (
+                                <button
+                                    key={item.value}
+                                    type="button"
+                                    onClick={() => setRole(item.value)}
+                                    className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition ${role === item.value
+                                        ? "border-blue-600 bg-blue-50 text-blue-600"
+                                        : "border-gray-200 text-gray-500 hover:border-blue-300"
+                                        }`}
+                                >
+                                    <Icon size={25} />
+                                    <span className="text-xs font-semibold">
+                                        {item.label}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 <form onSubmit={handleRegister} className="space-y-4">
@@ -153,17 +207,14 @@ const Register = () => {
                         disabled={loading}
                         className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-60 transition"
                     >
-                        {loading ? "Creating Account..." : "Register"}
+                        {loading ? "Creating Account..." : `Register as ${role}`}
                     </button>
 
                 </form>
 
                 <p className="text-center text-sm text-gray-500 mt-6">
                     Already have an account?{" "}
-                    <Link
-                        to="/login"
-                        className="text-blue-600 font-semibold"
-                    >
+                    <Link to="/login" className="text-blue-600 font-semibold">
                         Login
                     </Link>
                 </p>

@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ================= TICKET STATUS =================
+
+enum TicketStatus {
+  open
+  pending
+  inprogress
+  resolved
+}
+
+// ================= USER MODEL =================
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String
+  email           String    @unique
+  password        String
+  role            String    @default("student")
+  phone           String?
+  profileImage    String    @default("")
+  isActive        Boolean   @default(true)
+  isEmailVerified Boolean   @default(false)
+  lastLogin       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Ticket Relations
+  studentTickets   Ticket[] @relation("StudentTickets")
+  supportTickets   Ticket[] @relation("SupportTickets")
+  developerTickets Ticket[] @relation("DeveloperTickets")
+
+  // Message Relation
+  sentMessages Message[]
+
+  // Notification Relation
+  notifications Notification[]
+
+  // Support Profile
+  supportProfile Support?
+
+  @@map("users")
+}
+
+// ================= SUPPORT MODEL =================
+
+model Support {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @db.Uuid
+  department  String?
+  designation String?
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("supports")
+}
+
+// ================= TICKET MODEL =================
+
+model Ticket {
+  id          String       @id @default(uuid()) @db.Uuid
+  title       String
+  description String
+  category    String?
+  priority    String       @default("low")
+  status      TicketStatus @default(open)
+
+  studentId   String  @db.Uuid
+  supportId   String? @db.Uuid
+  developerId String? @db.Uuid
+
+  assignedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student   User  @relation("StudentTickets", fields: [studentId], references: [id])
+  support   User? @relation("SupportTickets", fields: [supportId], references: [id])
+  developer User? @relation("DeveloperTickets", fields: [developerId], references: [id])
+
+  messages       Message[]
+  notifications Notification[]
+
+  @@index([studentId])
+  @@index([supportId])
+  @@index([developerId])
+  @@index([status])
+  @@map("tickets")
+}
+// ================= MESSAGE MODEL =================
+
+model Message {
+  id        String   @id @default(uuid()) @db.Uuid
+  ticketId  String   @db.Uuid
+  senderId  String   @db.Uuid
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender User   @relation(fields: [senderId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("messages")
+}
+
+// ================= NOTIFICATION MODEL =================
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  ticketId  String?  @db.Uuid
+  title     String
+  message   String
+  type      String   @default("ticket")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([ticketId])
+  @@map("notifications")
+}
