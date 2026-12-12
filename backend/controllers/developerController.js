@@ -29,7 +29,9 @@ const getDeveloperDashboard = async (req, res) => {
             resolvedTickets,
             highPriorityTickets
         ] = await Promise.all([
-            prisma.ticket.count({ where: { developerId } }),
+            prisma.ticket.count({
+                where: { developerId }
+            }),
 
             prisma.ticket.count({
                 where: {
@@ -39,11 +41,17 @@ const getDeveloperDashboard = async (req, res) => {
             }),
 
             prisma.ticket.count({
-                where: { developerId, status: "inprogress" }
+                where: {
+                    developerId,
+                    status: "inprogress"
+                }
             }),
 
             prisma.ticket.count({
-                where: { developerId, status: "resolved" }
+                where: {
+                    developerId,
+                    status: "resolved"
+                }
             }),
 
             prisma.ticket.count({
@@ -59,13 +67,22 @@ const getDeveloperDashboard = async (req, res) => {
             where: { developerId },
             include: {
                 student: {
-                    select: { id: true, name: true, email: true }
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
                 },
                 support: {
-                    select: { id: true, name: true }
+                    select: {
+                        id: true,
+                        name: true
+                    }
                 }
             },
-            orderBy: { updatedAt: "desc" },
+            orderBy: {
+                updatedAt: "desc"
+            },
             take: 5
         });
 
@@ -115,10 +132,16 @@ const getAssignedTickets = async (req, res) => {
                     }
                 },
                 support: {
-                    select: { id: true, name: true, email: true }
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
                 }
             },
-            orderBy: { createdAt: "desc" }
+            orderBy: {
+                createdAt: "desc"
+            }
         });
 
         return res.status(200).json({
@@ -155,7 +178,10 @@ const getDeveloperTicketDetails = async (req, res) => {
         }
 
         const ticket = await prisma.ticket.findFirst({
-            where: { id, developerId },
+            where: {
+                id,
+                developerId
+            },
             include: {
                 student: {
                     select: {
@@ -167,13 +193,23 @@ const getDeveloperTicketDetails = async (req, res) => {
                     }
                 },
                 support: {
-                    select: { id: true, name: true, email: true }
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
                 },
                 developer: {
-                    select: { id: true, name: true, email: true }
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
                 },
                 messages: {
-                    orderBy: { createdAt: "asc" },
+                    orderBy: {
+                        createdAt: "asc"
+                    },
                     include: {
                         sender: {
                             select: {
@@ -221,6 +257,7 @@ const updateDeveloperTicketStatus = async (req, res) => {
         const { status } = req.body;
         const developerId = req.user.id;
 
+        // Validate ticket ID
         if (!isValidUUID(id)) {
             return res.status(400).json({
                 success: false,
@@ -228,6 +265,7 @@ const updateDeveloperTicketStatus = async (req, res) => {
             });
         }
 
+        // Validate status
         if (!ALLOWED_STATUSES.includes(status)) {
             return res.status(400).json({
                 success: false,
@@ -235,8 +273,12 @@ const updateDeveloperTicketStatus = async (req, res) => {
             });
         }
 
+        // Find assigned ticket
         const existingTicket = await prisma.ticket.findFirst({
-            where: { id, developerId }
+            where: {
+                id,
+                developerId
+            }
         });
 
         if (!existingTicket) {
@@ -246,6 +288,7 @@ const updateDeveloperTicketStatus = async (req, res) => {
             });
         }
 
+        // Already resolved
         if (existingTicket.status === "resolved") {
             return res.status(400).json({
                 success: false,
@@ -253,6 +296,7 @@ const updateDeveloperTicketStatus = async (req, res) => {
             });
         }
 
+        // Same status
         if (existingTicket.status === status) {
             return res.status(200).json({
                 success: true,
@@ -261,21 +305,54 @@ const updateDeveloperTicketStatus = async (req, res) => {
             });
         }
 
+        // Update ticket and create notifications together
         const result = await prisma.$transaction(async (tx) => {
+
+            // Update ticket
             const updatedTicket = await tx.ticket.update({
                 where: { id },
                 data: { status },
                 include: {
                     student: {
-                        select: { id: true, name: true }
+                        select: {
+                            id: true,
+                            name: true
+                        }
                     },
                     support: {
-                        select: { id: true, name: true }
+                        select: {
+                            id: true,
+                            name: true
+                        }
                     }
                 }
             });
 
-            if (status === "resolved" && existingTicket.supportId) {
+            // ==================================
+            // STUDENT NOTIFICATION
+            // ==================================
+
+            if (updatedTicket.student?.id) {
+                await tx.notification.create({
+                    data: {
+                        userId: updatedTicket.student.id,
+                        ticketId: updatedTicket.id,
+                        title: "Ticket Status Updated",
+                        message: `Your ticket "${updatedTicket.title}" status has been updated to ${status}.`,
+                        type: "ticket",
+                        isRead: false
+                    }
+                });
+            }
+
+            // ==================================
+            // SUPPORT NOTIFICATION
+            // ==================================
+
+            if (
+                status === "resolved" &&
+                existingTicket.supportId
+            ) {
                 await tx.notification.create({
                     data: {
                         userId: existingTicket.supportId,
@@ -337,7 +414,10 @@ const addDeveloperComment = async (req, res) => {
         }
 
         const ticket = await prisma.ticket.findFirst({
-            where: { id, developerId }
+            where: {
+                id,
+                developerId
+            }
         });
 
         if (!ticket) {
@@ -365,6 +445,7 @@ const addDeveloperComment = async (req, res) => {
             }
         });
 
+        // Notify support about new developer comment
         if (ticket.supportId) {
             await prisma.notification.create({
                 data: {
@@ -401,7 +482,9 @@ const addDeveloperComment = async (req, res) => {
 const getDeveloperProfile = async (req, res) => {
     try {
         const developer = await prisma.user.findUnique({
-            where: { id: req.user.id },
+            where: {
+                id: req.user.id
+            },
             select: {
                 id: true,
                 name: true,
@@ -446,17 +529,26 @@ const updateDeveloperProfile = async (req, res) => {
         const data = {};
 
         if (name !== undefined) {
-            if (typeof name !== "string" || !name.trim()) {
+            if (
+                typeof name !== "string" ||
+                !name.trim()
+            ) {
                 return res.status(400).json({
                     success: false,
                     message: "Valid name is required"
                 });
             }
+
             data.name = name.trim();
         }
 
-        if (phone !== undefined) data.phone = phone;
-        if (profileImage !== undefined) data.profileImage = profileImage;
+        if (phone !== undefined) {
+            data.phone = phone;
+        }
+
+        if (profileImage !== undefined) {
+            data.profileImage = profileImage;
+        }
 
         if (Object.keys(data).length === 0) {
             return res.status(400).json({
@@ -466,7 +558,9 @@ const updateDeveloperProfile = async (req, res) => {
         }
 
         const updatedDeveloper = await prisma.user.update({
-            where: { id: req.user.id },
+            where: {
+                id: req.user.id
+            },
             data,
             select: {
                 id: true,
@@ -511,7 +605,10 @@ const changeDeveloperPassword = async (req, res) => {
             });
         }
 
-        if (typeof newPassword !== "string" || newPassword.length < 6) {
+        if (
+            typeof newPassword !== "string" ||
+            newPassword.length < 6
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "New password must be at least 6 characters"
@@ -519,7 +616,9 @@ const changeDeveloperPassword = async (req, res) => {
         }
 
         const developer = await prisma.user.findUnique({
-            where: { id: req.user.id }
+            where: {
+                id: req.user.id
+            }
         });
 
         if (!developer) {
@@ -541,11 +640,18 @@ const changeDeveloperPassword = async (req, res) => {
             });
         }
 
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
+        const hashedPassword = await bcrypt.hash(
+            newPassword,
+            10
+        );
 
         await prisma.user.update({
-            where: { id: req.user.id },
-            data: { password: hashedPassword }
+            where: {
+                id: req.user.id
+            },
+            data: {
+                password: hashedPassword
+            }
         });
 
         return res.status(200).json({

@@ -109,6 +109,20 @@ const assignTicket = async (req, res) => {
             }
         });
 
+        // CREATE DEVELOPER NOTIFICATION
+        const notification = await prisma.notification.create({
+            data: {
+                userId: developerId,
+                ticketId: updatedTicket.id,
+                title: "New Ticket Assigned",
+                message: `A new ticket "${updatedTicket.title}" has been assigned to you.`,
+                type: "ticket",
+                isRead: false
+            }
+        });
+
+        console.log("Developer notification created:", notification);
+
         return res.status(200).json({
             success: true,
             message: "Ticket assigned to developer successfully",

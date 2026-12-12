@@ -9,7 +9,10 @@ import {
     Briefcase,
     Shield,
     Save,
-    RefreshCw
+    RefreshCw,
+    Pencil,
+    X,
+    Image
 } from "lucide-react";
 
 const API_URL = "http://localhost:5000/api/support/profile";
@@ -22,15 +25,17 @@ const SupportProfile = () => {
         phone: "",
         department: "",
         designation: "",
+        profileImage: "",
         isAvailable: true
     });
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
-    // ================= FETCH PROFILE =================
+    // FETCH PROFILE
     const fetchProfile = async () => {
         try {
             setLoading(true);
@@ -56,12 +61,12 @@ const SupportProfile = () => {
                 phone: data.phone || "",
                 department: support.department || "",
                 designation: support.designation || "",
+                profileImage: data.profileImage || "",
                 isAvailable: support.isAvailable ?? true
             });
 
         } catch (err) {
-            console.error("Fetch profile error:", err);
-
+            console.error(err);
             setError(
                 err.response?.data?.message ||
                 "Failed to fetch profile"
@@ -75,7 +80,7 @@ const SupportProfile = () => {
         fetchProfile();
     }, []);
 
-    // ================= HANDLE CHANGE =================
+    // HANDLE CHANGE
     const handleChange = (e) => {
         const { name, value } = e.target;
 
@@ -87,7 +92,7 @@ const SupportProfile = () => {
         setSuccess("");
     };
 
-    // ================= UPDATE PROFILE =================
+    // UPDATE PROFILE
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -105,6 +110,7 @@ const SupportProfile = () => {
                     phone: profile.phone,
                     department: profile.department,
                     designation: profile.designation,
+                    profileImage: profile.profileImage,
                     isAvailable: profile.isAvailable
                 },
                 {
@@ -114,22 +120,13 @@ const SupportProfile = () => {
                 }
             );
 
-            const updated = response.data.profile;
+            await fetchProfile();
 
-            setProfile(prev => ({
-                ...prev,
-                name: updated.name || "",
-                phone: updated.phone || "",
-                department: updated.department || "",
-                designation: updated.designation || "",
-                isAvailable: updated.isAvailable
-            }));
-
+            setIsEditing(false);
             setSuccess("Profile updated successfully!");
 
         } catch (err) {
-            console.error("Update profile error:", err);
-
+            console.error(err);
             setError(
                 err.response?.data?.message ||
                 "Failed to update profile"
@@ -139,7 +136,6 @@ const SupportProfile = () => {
         }
     };
 
-    // ================= LOADING =================
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -151,30 +147,68 @@ const SupportProfile = () => {
         );
     }
 
+    const inputClass = `w-full p-3 border border-gray-300 rounded-lg outline-none
+    ${isEditing
+            ? "bg-white focus:ring-2 focus:ring-blue-500"
+            : "bg-gray-50 text-gray-600 cursor-not-allowed"
+        }`;
+
     return (
         <div className="p-4 md:p-6 bg-gray-50 min-h-screen">
 
-            {/* Header */}
-            <div className="mb-6">
-                <h1 className="text-2xl font-bold text-gray-800">
-                    My Profile
-                </h1>
+            {/* HEADER */}
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 
-                <p className="text-gray-500 mt-1">
-                    Manage your support team profile information.
-                </p>
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-800">
+                        My Profile
+                    </h1>
+
+                    <p className="text-gray-500 mt-1">
+                        Manage your support team profile information.
+                    </p>
+                </div>
+
+                {!isEditing && (
+                    <button
+                        onClick={() => {
+                            setIsEditing(true);
+                            setError("");
+                            setSuccess("");
+                        }}
+                        className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg"
+                    >
+                        <Pencil size={18} />
+                        Edit Profile
+                    </button>
+                )}
+
             </div>
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 md:p-6">
 
-                {/* Profile Header */}
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 mb-8">
+                {/* PROFILE HEADER */}
+                <div className="flex flex-col sm:flex-row items-center gap-4 mb-8">
 
-                    <div className="w-20 h-20 rounded-full bg-blue-100 flex items-center justify-center">
-                        <User size={38} className="text-blue-600" />
+                    <div className="w-24 h-24 rounded-full bg-blue-100 flex items-center justify-center overflow-hidden border-2 border-blue-200">
+
+                        {profile.profileImage ? (
+                            <img
+                                src={profile.profileImage}
+                                alt="Profile"
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                    e.currentTarget.style.display = "none";
+                                }}
+                            />
+                        ) : (
+                            <User size={42} className="text-blue-600" />
+                        )}
+
                     </div>
 
                     <div className="text-center sm:text-left">
+
                         <h2 className="text-xl font-semibold text-gray-800">
                             {profile.name || "Support Team Member"}
                         </h2>
@@ -193,18 +227,17 @@ const SupportProfile = () => {
                             }`}>
                             {profile.isAvailable ? "Available" : "Unavailable"}
                         </span>
-                    </div>
 
+                    </div>
                 </div>
 
-                {/* Error Message */}
+                {/* MESSAGES */}
                 {error && (
                     <div className="mb-5 p-3 bg-red-50 border border-red-200 text-red-600 rounded-lg text-sm">
                         {error}
                     </div>
                 )}
 
-                {/* Success Message */}
                 {success && (
                     <div className="mb-5 p-3 bg-green-50 border border-green-200 text-green-600 rounded-lg text-sm">
                         {success}
@@ -219,148 +252,173 @@ const SupportProfile = () => {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
-                        {/* Name */}
+                        {/* NAME */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium mb-2">
                                 Full Name
                             </label>
 
-                            <div className="flex items-center border border-gray-300 rounded-lg px-3 focus-within:ring-2 focus-within:ring-blue-500">
-                                <User size={18} className="text-gray-400" />
-
-                                <input
-                                    type="text"
-                                    name="name"
-                                    value={profile.name}
-                                    onChange={handleChange}
-                                    required
-                                    placeholder="Enter full name"
-                                    className="w-full p-3 outline-none bg-transparent"
-                                />
-                            </div>
+                            <input
+                                type="text"
+                                name="name"
+                                value={profile.name}
+                                onChange={handleChange}
+                                disabled={!isEditing}
+                                required
+                                className={inputClass}
+                            />
                         </div>
 
-                        {/* Email */}
+                        {/* EMAIL */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium mb-2">
                                 Email Address
                             </label>
 
-                            <div className="flex items-center border border-gray-300 rounded-lg px-3 bg-gray-50">
-                                <Mail size={18} className="text-gray-400" />
-
-                                <input
-                                    type="email"
-                                    name="email"
-                                    value={profile.email}
-                                    readOnly
-                                    className="w-full p-3 outline-none bg-transparent text-gray-500 cursor-not-allowed"
-                                />
-                            </div>
+                            <input
+                                type="email"
+                                value={profile.email}
+                                readOnly
+                                className={`${inputClass} cursor-not-allowed`}
+                            />
                         </div>
 
-                        {/* Phone */}
+                        {/* PHONE */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium mb-2">
                                 Phone Number
                             </label>
 
-                            <div className="flex items-center border border-gray-300 rounded-lg px-3 focus-within:ring-2 focus-within:ring-blue-500">
-                                <Phone size={18} className="text-gray-400" />
-
-                                <input
-                                    type="tel"
-                                    name="phone"
-                                    value={profile.phone}
-                                    onChange={handleChange}
-                                    placeholder="Enter phone number"
-                                    className="w-full p-3 outline-none bg-transparent"
-                                />
-                            </div>
+                            <input
+                                type="tel"
+                                name="phone"
+                                value={profile.phone}
+                                onChange={handleChange}
+                                disabled={!isEditing}
+                                className={inputClass}
+                            />
                         </div>
 
-                        {/* Department */}
+                        {/* DEPARTMENT */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium mb-2">
                                 Department
                             </label>
 
-                            <div className="flex items-center border border-gray-300 rounded-lg px-3 focus-within:ring-2 focus-within:ring-blue-500">
-                                <Briefcase size={18} className="text-gray-400" />
-
-                                <input
-                                    type="text"
-                                    name="department"
-                                    value={profile.department}
-                                    onChange={handleChange}
-                                    placeholder="Enter department"
-                                    className="w-full p-3 outline-none bg-transparent"
-                                />
-                            </div>
+                            <input
+                                type="text"
+                                name="department"
+                                value={profile.department}
+                                onChange={handleChange}
+                                disabled={!isEditing}
+                                className={inputClass}
+                            />
                         </div>
 
-                        {/* Designation */}
+                        {/* DESIGNATION */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium mb-2">
                                 Designation
                             </label>
 
-                            <div className="flex items-center border border-gray-300 rounded-lg px-3 focus-within:ring-2 focus-within:ring-blue-500">
-                                <Shield size={18} className="text-gray-400" />
-
-                                <input
-                                    type="text"
-                                    name="designation"
-                                    value={profile.designation}
-                                    onChange={handleChange}
-                                    placeholder="Enter designation"
-                                    className="w-full p-3 outline-none bg-transparent"
-                                />
-                            </div>
+                            <input
+                                type="text"
+                                name="designation"
+                                value={profile.designation}
+                                onChange={handleChange}
+                                disabled={!isEditing}
+                                className={inputClass}
+                            />
                         </div>
 
-                        {/* Availability */}
+                        {/* AVAILABILITY */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium mb-2">
                                 Availability Status
                             </label>
 
                             <select
                                 name="isAvailable"
                                 value={String(profile.isAvailable)}
+                                disabled={!isEditing}
                                 onChange={(e) =>
                                     setProfile(prev => ({
                                         ...prev,
                                         isAvailable: e.target.value === "true"
                                     }))
                                 }
-                                className="w-full p-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                                className={inputClass}
                             >
                                 <option value="true">Available</option>
                                 <option value="false">Unavailable</option>
                             </select>
                         </div>
 
-                    </div>
+                        {/* PROFILE IMAGE URL */}
+                        <div className="md:col-span-2">
 
-                    {/* Save Button */}
-                    <div className="mt-8 flex justify-end">
+                            <label className="block text-sm font-medium mb-2">
+                                <span className="flex items-center gap-2">
+                                    <Image size={17} />
+                                    Profile Image URL
+                                </span>
+                            </label>
 
-                        <button
-                            type="submit"
-                            disabled={saving}
-                            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white px-6 py-3 rounded-lg transition"
-                        >
-                            {saving ? (
-                                <RefreshCw size={18} className="animate-spin" />
-                            ) : (
-                                <Save size={18} />
+                            <input
+                                type="url"
+                                name="profileImage"
+                                value={profile.profileImage}
+                                onChange={handleChange}
+                                disabled={!isEditing}
+                                placeholder="https://example.com/profile.jpg"
+                                className={inputClass}
+                            />
+
+                            {isEditing && (
+                                <p className="text-xs text-gray-500 mt-2">
+                                    Paste your image URL to update your profile picture.
+                                </p>
                             )}
 
-                            {saving ? "Saving..." : "Save Changes"}
-                        </button>
+                        </div>
 
                     </div>
+
+                    {/* BUTTONS */}
+                    {isEditing && (
+                        <div className="mt-8 flex flex-col sm:flex-row justify-end gap-3">
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsEditing(false);
+                                    setError("");
+                                    setSuccess("");
+                                    fetchProfile();
+                                }}
+                                disabled={saving}
+                                className="flex items-center justify-center gap-2 border border-gray-300 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-100"
+                            >
+                                <X size={18} />
+                                Cancel
+                            </button>
+
+                            <button
+                                type="submit"
+                                disabled={saving}
+                                className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white px-6 py-3 rounded-lg"
+                            >
+                                {saving ? (
+                                    <RefreshCw size={18} className="animate-spin" />
+                                ) : (
+                                    <Save size={18} />
+                                )}
+
+                                {saving ? "Saving..." : "Save Changes"}
+                            </button>
+
+                        </div>
+                    )}
 
                 </form>
             </div>
